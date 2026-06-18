@@ -123,7 +123,7 @@ export class SceneManager {
     this.gameState.playerYaw -= e.movementX * PLAYER_CONFIG.lookSensitivity;
     this.gameState.playerPitch -= e.movementY * PLAYER_CONFIG.lookSensitivity;
 
-    const maxPitch = Math.PI / 2 - 0.01;
+    const maxPitch = PLAYER_CONFIG.maxPitchAngle;
     this.gameState.playerPitch = Math.max(-maxPitch, Math.min(maxPitch, this.gameState.playerPitch));
 
     this.updateState();

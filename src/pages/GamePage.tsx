@@ -31,6 +31,7 @@ const GamePage = () => {
     );
 
     gameEngineRef.current = engine;
+    (window as any).__gameEngine = engine;
 
     return () => {
       engine.dispose();

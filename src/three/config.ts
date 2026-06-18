@@ -19,10 +19,11 @@ export const DEFENSE_CONFIG = {
 
 export const PLAYER_CONFIG = {
   moveSpeed: 5,
-  lookSensitivity: 0.002,
+  lookSensitivity: 0.0014,
   playerHeight: 1.7,
   jumpForce: 5,
   gravity: 20,
+  maxPitchAngle: Math.PI / 3.2,
 };
 
 export const BUILDING_POSITIONS = {

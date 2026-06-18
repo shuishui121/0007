@@ -129,14 +129,47 @@ export class CityBuilder {
     ) => {
       const group = new THREE.Group();
 
-      const mainWall = new THREE.Mesh(
-        new THREE.BoxGeometry(isHorizontal ? length : wallWidth, wallHeight, isHorizontal ? wallWidth : length),
-        wallMaterial
-      );
-      mainWall.position.y = wallHeight / 2;
-      mainWall.castShadow = true;
-      mainWall.receiveShadow = true;
-      group.add(mainWall);
+      if (hasGate && isHorizontal) {
+        const gateWidth = 6;
+        const gateHeight = 5;
+        const sideLen = (length - gateWidth) / 2;
+
+        const leftWall = new THREE.Mesh(
+          new THREE.BoxGeometry(sideLen, wallHeight, wallWidth),
+          wallMaterial
+        );
+        leftWall.position.set(-(gateWidth / 2 + sideLen / 2), wallHeight / 2, 0);
+        leftWall.castShadow = true;
+        leftWall.receiveShadow = true;
+        group.add(leftWall);
+
+        const rightWall = new THREE.Mesh(
+          new THREE.BoxGeometry(sideLen, wallHeight, wallWidth),
+          wallMaterial
+        );
+        rightWall.position.set(gateWidth / 2 + sideLen / 2, wallHeight / 2, 0);
+        rightWall.castShadow = true;
+        rightWall.receiveShadow = true;
+        group.add(rightWall);
+
+        const lintel = new THREE.Mesh(
+          new THREE.BoxGeometry(gateWidth, wallHeight - gateHeight, wallWidth),
+          wallMaterial
+        );
+        lintel.position.set(0, gateHeight + (wallHeight - gateHeight) / 2, 0);
+        lintel.castShadow = true;
+        lintel.receiveShadow = true;
+        group.add(lintel);
+      } else {
+        const mainWall = new THREE.Mesh(
+          new THREE.BoxGeometry(isHorizontal ? length : wallWidth, wallHeight, isHorizontal ? wallWidth : length),
+          wallMaterial
+        );
+        mainWall.position.y = wallHeight / 2;
+        mainWall.castShadow = true;
+        mainWall.receiveShadow = true;
+        group.add(mainWall);
+      }
 
       const top = new THREE.Mesh(
         new THREE.BoxGeometry(
@@ -192,22 +225,29 @@ export class CityBuilder {
 
       if (hasGate) {
         const gateWidth = 6;
-        const gateHeight = 5;
-        const gateDepth = wallWidth + 0.1;
 
-        const gateArch = new THREE.Mesh(
-          new THREE.BoxGeometry(gateWidth, gateHeight, gateDepth),
-          new THREE.MeshBasicMaterial({ color: 0x2a1810 })
+        const gateTower = new THREE.Mesh(
+          new THREE.BoxGeometry(gateWidth + 2, 2.5, wallWidth + 0.6),
+          new THREE.MeshLambertMaterial({ color: 0x8b4513 })
         );
-        gateArch.position.y = gateHeight / 2;
-        group.add(gateArch);
+        gateTower.position.set(0, wallHeight + 1.25, 0);
+        gateTower.castShadow = true;
+        group.add(gateTower);
 
-        const gateTop = new THREE.Mesh(
-          new THREE.BoxGeometry(gateWidth + 2, 1.5, wallWidth + 0.2),
-          topMaterial
+        const gateTowerRoof = new THREE.Mesh(
+          new THREE.ConeGeometry((gateWidth + 2.5) / 1.3, 2.2, 4),
+          new THREE.MeshLambertMaterial({ color: 0x3d2817 })
         );
-        gateTop.position.y = gateHeight + 0.75;
-        group.add(gateTop);
+        gateTowerRoof.position.set(0, wallHeight + 3.6, 0);
+        gateTowerRoof.rotation.y = Math.PI / 4;
+        group.add(gateTowerRoof);
+
+        const gateLantern = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.25, 0.35, 0.5, 8),
+          new THREE.MeshStandardMaterial({ color: 0xff4500, emissive: 0xff4500, emissiveIntensity: 0.6 })
+        );
+        gateLantern.position.set(0, wallHeight + 0.5, wallWidth / 2 + 0.3);
+        group.add(gateLantern);
       }
 
       group.position.set(x, 0, z);
@@ -350,53 +390,115 @@ export class CityBuilder {
     const x = BUILDING_POSITIONS.mainTower.x;
     const z = BUILDING_POSITIONS.mainTower.z;
 
-    const base = new THREE.Mesh(
-      new THREE.BoxGeometry(14, 5, 12),
-      new THREE.MeshLambertMaterial({ color: 0x8b7355 })
-    );
-    base.position.y = 2.5;
-    base.castShadow = true;
-    base.receiveShadow = true;
-    towerGroup.add(base);
+    const wallMat = new THREE.MeshLambertMaterial({ color: 0x8b4513 });
+    const floorMat = new THREE.MeshLambertMaterial({ color: 0x6b4423 });
+    const stoneMat = new THREE.MeshLambertMaterial({ color: 0x8b7355 });
 
-    const towerBody = new THREE.Mesh(
-      new THREE.BoxGeometry(10, 8, 8),
-      new THREE.MeshLambertMaterial({ color: 0x8b4513 })
-    );
-    towerBody.position.y = 9;
-    towerGroup.add(towerBody);
+    const room = this.createEnterableRoom(12, 10, 7, 0.6, 3.6, 4, wallMat, floorMat, 'south');
+    towerGroup.add(room);
 
-    const windows = [-3, 0, 3];
-    windows.forEach((wx) => {
-      const windowMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(1.2, 1.8, 0.1),
-        new THREE.MeshBasicMaterial({ color: 0x2a1810 })
-      );
-      windowMesh.position.set(wx, 9.5, 4.05);
-      towerGroup.add(windowMesh);
+    const cornerStones = [
+      { x: -6, z: -5 },
+      { x: 6, z: -5 },
+      { x: -6, z: 5 },
+      { x: 6, z: 5 },
+    ];
+    cornerStones.forEach(({ x: cx, z: cz }) => {
+      const stone = new THREE.Mesh(new THREE.BoxGeometry(1, 1.2, 1), stoneMat);
+      stone.position.set(cx, 0.6, cz);
+      stone.castShadow = true;
+      towerGroup.add(stone);
     });
 
+    const eave = new THREE.Mesh(
+      new THREE.BoxGeometry(13.5, 0.4, 11.5),
+      new THREE.MeshLambertMaterial({ color: 0x2a1810 })
+    );
+    eave.position.y = 7;
+    towerGroup.add(eave);
+
     const roof = new THREE.Mesh(
-      new THREE.ConeGeometry(8, 4, 4),
+      new THREE.ConeGeometry(9, 4.5, 4),
       new THREE.MeshLambertMaterial({ color: 0x3d2817 })
     );
-    roof.position.y = 15;
+    roof.position.y = 9.25;
     roof.rotation.y = Math.PI / 4;
+    roof.castShadow = true;
     towerGroup.add(roof);
 
     const finial = new THREE.Mesh(
       new THREE.CylinderGeometry(0.2, 0.3, 1.5, 8),
       new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.8, roughness: 0.3 })
     );
-    finial.position.y = 17.5;
+    finial.position.y = 12.25;
     towerGroup.add(finial);
 
-    const gate = new THREE.Mesh(
-      new THREE.BoxGeometry(4, 4, 0.2),
-      new THREE.MeshLambertMaterial({ color: 0x4a3728 })
+    [-3, 3].forEach((wx) => {
+      const win = new THREE.Mesh(
+        new THREE.BoxGeometry(1.2, 1.6, 0.1),
+        new THREE.MeshBasicMaterial({ color: 0x2a1810 })
+      );
+      win.position.set(wx, 3.5, -5.05);
+      towerGroup.add(win);
+    });
+    const winE = new THREE.Mesh(
+      new THREE.BoxGeometry(0.1, 1.6, 1.2),
+      new THREE.MeshBasicMaterial({ color: 0x2a1810 })
     );
-    gate.position.set(0, 2, 6.1);
-    towerGroup.add(gate);
+    winE.position.set(6.05, 3.5, 0);
+    towerGroup.add(winE);
+    const winW = winE.clone();
+    winW.position.set(-6.05, 3.5, 0);
+    towerGroup.add(winW);
+
+    const desk = new THREE.Mesh(
+      new THREE.BoxGeometry(3, 0.9, 1.4),
+      new THREE.MeshLambertMaterial({ color: 0x6b4423 })
+    );
+    desk.position.set(0, 0.55, -1.5);
+    desk.castShadow = true;
+    towerGroup.add(desk);
+
+    const deskMat = new THREE.MeshLambertMaterial({ color: 0xd2b48c });
+    const scroll = new THREE.Mesh(new THREE.BoxGeometry(2, 0.1, 0.8), deskMat);
+    scroll.position.set(0, 1.05, -1.5);
+    towerGroup.add(scroll);
+
+    [-4, 4].forEach((rx) => {
+      const rack = new THREE.Mesh(
+        new THREE.BoxGeometry(0.4, 4, 1.8),
+        new THREE.MeshLambertMaterial({ color: 0x5a3a1a })
+      );
+      rack.position.set(rx, 2, -2.5);
+      rack.castShadow = true;
+      towerGroup.add(rack);
+
+      [-0.4, 0, 0.4].forEach((oz) => {
+        const spear = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.04, 0.04, 3.5, 6),
+          new THREE.MeshLambertMaterial({ color: 0x8b6914 })
+        );
+        spear.position.set(rx, 2.5, -2 + oz);
+        towerGroup.add(spear);
+        const spearHead = new THREE.Mesh(
+          new THREE.ConeGeometry(0.08, 0.3, 4),
+          new THREE.MeshStandardMaterial({ color: 0x708090, metalness: 0.8, roughness: 0.3 })
+        );
+        spearHead.position.set(rx, 4.4, -2 + oz);
+        towerGroup.add(spearHead);
+      });
+    });
+
+    const lanternMat = new THREE.MeshStandardMaterial({
+      color: 0xff4500,
+      emissive: 0xff4500,
+      emissiveIntensity: 0.6,
+    });
+    const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 0.6, 8), lanternMat);
+    lantern.position.set(0, 6, 0);
+    towerGroup.add(lantern);
+
+    this.addInteriorLight(towerGroup, 0, 5.5, 0);
 
     towerGroup.position.set(x, 0, z);
     towerGroup.name = 'building_mainTower';
@@ -416,45 +518,113 @@ export class CityBuilder {
     const x = BUILDING_POSITIONS.government.x;
     const z = BUILDING_POSITIONS.government.z;
 
-    const mainHall = new THREE.Mesh(
-      new THREE.BoxGeometry(18, 7, 12),
-      new THREE.MeshLambertMaterial({ color: 0x8b4513 })
+    const wallMat = new THREE.MeshLambertMaterial({ color: 0x8b4513 });
+    const floorMat = new THREE.MeshLambertMaterial({ color: 0x7a5a35 });
+    const stoneMat = new THREE.MeshLambertMaterial({ color: 0x8b7355 });
+    const woodMat = new THREE.MeshLambertMaterial({ color: 0x6b4423 });
+
+    const room = this.createEnterableRoom(18, 12, 7, 0.6, 4, 4.5, wallMat, floorMat, 'south');
+    govGroup.add(room);
+
+    const stoneBase = new THREE.Mesh(
+      new THREE.BoxGeometry(20, 0.5, 14),
+      stoneMat
     );
-    mainHall.position.y = 3.5;
-    mainHall.castShadow = true;
-    mainHall.receiveShadow = true;
-    govGroup.add(mainHall);
+    stoneBase.position.y = 0.25;
+    stoneBase.receiveShadow = true;
+    govGroup.add(stoneBase);
+
+    const eave = new THREE.Mesh(
+      new THREE.BoxGeometry(20, 0.4, 14),
+      new THREE.MeshLambertMaterial({ color: 0x2a1810 })
+    );
+    eave.position.y = 7;
+    govGroup.add(eave);
 
     const roof = new THREE.Mesh(
-      new THREE.ConeGeometry(12, 3.5, 4),
+      new THREE.ConeGeometry(13, 4, 4),
       new THREE.MeshLambertMaterial({ color: 0x3d2817 })
     );
-    roof.position.y = 8.75;
+    roof.position.y = 9;
     roof.rotation.y = Math.PI / 4;
+    roof.castShadow = true;
     govGroup.add(roof);
 
-    const columns = [-6, -3, 0, 3, 6];
+    const columns = [-7, -3.5, 0, 3.5, 7];
     columns.forEach((cx) => {
       const column = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.4, 0.5, 5, 8),
-        new THREE.MeshLambertMaterial({ color: 0x6b4423 })
+        new THREE.CylinderGeometry(0.4, 0.5, 7, 8),
+        woodMat
       );
-      column.position.set(cx, 2.5, 6.2);
+      column.position.set(cx, 3.5, 6.4);
+      column.castShadow = true;
       govGroup.add(column);
     });
 
-    const door = new THREE.Mesh(
-      new THREE.BoxGeometry(3, 4, 0.2),
-      new THREE.MeshLambertMaterial({ color: 0x4a3728 })
+    const screen = new THREE.Mesh(
+      new THREE.BoxGeometry(10, 4, 0.2),
+      new THREE.MeshLambertMaterial({ color: 0x5a3a1a })
     );
-    door.position.set(0, 2, 6.1);
-    govGroup.add(door);
+    screen.position.set(0, 2, -4.5);
+    screen.castShadow = true;
+    govGroup.add(screen);
+
+    const screenPattern = new THREE.Mesh(
+      new THREE.BoxGeometry(8, 2.5, 0.05),
+      new THREE.MeshStandardMaterial({ color: 0xb8860b, metalness: 0.4, roughness: 0.6 })
+    );
+    screenPattern.position.set(0, 2.2, -4.4);
+    govGroup.add(screenPattern);
+
+    const desk = new THREE.Mesh(
+      new THREE.BoxGeometry(4, 1, 1.6),
+      woodMat
+    );
+    desk.position.set(0, 0.55, -3.4);
+    desk.castShadow = true;
+    govGroup.add(desk);
+
+    const scrollMat = new THREE.MeshLambertMaterial({ color: 0xd2b48c });
+    [0].forEach(() => {
+      const scroll = new THREE.Mesh(new THREE.BoxGeometry(3, 0.08, 1), scrollMat);
+      scroll.position.set(0, 1.08, -3.4);
+      govGroup.add(scroll);
+    });
+
+    [-1.2, 0, 1.2].forEach((dx) => {
+      const brush = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.05, 0.05, 0.8, 6),
+        new THREE.MeshLambertMaterial({ color: 0x2a1810 })
+      );
+      brush.position.set(dx, 1.3, -3.4);
+      govGroup.add(brush);
+    });
+
+    const table = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.6, 1.6, 0.3, 12),
+      woodMat
+    );
+    table.position.set(0, 0.65, 0.5);
+    table.castShadow = true;
+    govGroup.add(table);
+
+    const cushionMat = new THREE.MeshLambertMaterial({ color: 0x8b0000 });
+    const seatAngles = [0, Math.PI / 3, (2 * Math.PI) / 3, Math.PI, (4 * Math.PI) / 3, (5 * Math.PI) / 3];
+    seatAngles.forEach((a) => {
+      const cushion = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.45, 0.45, 0.2, 8),
+        cushionMat
+      );
+      cushion.position.set(Math.sin(a) * 2.4, 0.1, 0.5 + Math.cos(a) * 2.4);
+      govGroup.add(cushion);
+    });
 
     const leftWing = new THREE.Mesh(
       new THREE.BoxGeometry(6, 5, 8),
-      new THREE.MeshLambertMaterial({ color: 0x8b4513 })
+      wallMat
     );
     leftWing.position.set(-12, 2.5, -2);
+    leftWing.castShadow = true;
     govGroup.add(leftWing);
 
     const leftRoof = new THREE.Mesh(
@@ -473,32 +643,20 @@ export class CityBuilder {
     rightRoof.position.set(12, 6.25, -2);
     govGroup.add(rightRoof);
 
-    const courtyardWallMat = new THREE.MeshLambertMaterial({ color: 0x9c8565 });
-    const southWall = new THREE.Mesh(new THREE.BoxGeometry(24, 3, 0.5), courtyardWallMat);
-    southWall.position.set(0, 1.5, 8);
-    govGroup.add(southWall);
+    const lanternMat = new THREE.MeshStandardMaterial({
+      color: 0xff8c00,
+      emissive: 0xff8c00,
+      emissiveIntensity: 0.5,
+    });
+    [-5, 5].forEach((lx) => {
+      const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 0.5, 8), lanternMat);
+      lantern.position.set(lx, 6, 0);
+      govGroup.add(lantern);
+    });
 
-    const gateHouse = new THREE.Mesh(
-      new THREE.BoxGeometry(5, 4, 1.5),
-      new THREE.MeshLambertMaterial({ color: 0x8b4513 })
-    );
-    gateHouse.position.set(0, 2, 8.5);
-    govGroup.add(gateHouse);
-
-    const govGate = new THREE.Mesh(
-      new THREE.BoxGeometry(2.5, 3, 0.2),
-      new THREE.MeshLambertMaterial({ color: 0x4a3728 })
-    );
-    govGate.position.set(0, 1.5, 9.3);
-    govGroup.add(govGate);
-
-    const stoneBase = new THREE.Mesh(
-      new THREE.BoxGeometry(28, 1, 20),
-      new THREE.MeshLambertMaterial({ color: 0x8b7355 })
-    );
-    stoneBase.position.y = 0.5;
-    stoneBase.receiveShadow = true;
-    govGroup.add(stoneBase);
+    this.addInteriorLight(govGroup, -4, 5.5, 0);
+    this.addInteriorLight(govGroup, 4, 5.5, 0);
+    this.addInteriorLight(govGroup, 0, 5.5, -3);
 
     govGroup.position.set(x, 0, z);
     govGroup.name = 'building_government';
@@ -518,73 +676,142 @@ export class CityBuilder {
     const x = BUILDING_POSITIONS.workshop.x;
     const z = BUILDING_POSITIONS.workshop.z;
 
-    const mainHall = new THREE.Mesh(
-      new THREE.BoxGeometry(14, 5, 10),
-      new THREE.MeshLambertMaterial({ color: 0x8b4513 })
-    );
-    mainHall.position.y = 2.5;
-    mainHall.castShadow = true;
-    mainHall.receiveShadow = true;
-    workshopGroup.add(mainHall);
+    const wallMat = new THREE.MeshLambertMaterial({ color: 0x8b4513 });
+    const floorMat = new THREE.MeshLambertMaterial({ color: 0x5a4030 });
+    const woodMat = new THREE.MeshLambertMaterial({ color: 0x6b4423 });
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0x708090, metalness: 0.8, roughness: 0.3 });
+
+    const room = this.createEnterableRoom(14, 10, 5.5, 0.6, 4, 4, wallMat, floorMat, 'west');
+    workshopGroup.add(room);
 
     const roof = new THREE.Mesh(
-      new THREE.BoxGeometry(16, 1.5, 12),
+      new THREE.BoxGeometry(15.5, 0.8, 11.5),
       new THREE.MeshLambertMaterial({ color: 0x3d2817 })
     );
-    roof.position.y = 5.75;
+    roof.position.y = 5.9;
+    roof.castShadow = true;
     workshopGroup.add(roof);
 
     const roofRidge = new THREE.Mesh(
-      new THREE.BoxGeometry(16, 0.5, 2),
+      new THREE.BoxGeometry(15.5, 0.4, 1.5),
       new THREE.MeshLambertMaterial({ color: 0x2a1810 })
     );
     roofRidge.position.y = 6.5;
     workshopGroup.add(roofRidge);
 
+    const furnace = new THREE.Mesh(
+      new THREE.BoxGeometry(2, 3, 2),
+      new THREE.MeshLambertMaterial({ color: 0x4a4a4a })
+    );
+    furnace.position.set(5.5, 1.5, -3);
+    furnace.castShadow = true;
+    workshopGroup.add(furnace);
+
+    const furnaceOpening = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.2, 1.2),
+      new THREE.MeshStandardMaterial({
+        color: 0xff4500,
+        emissive: 0xff4500,
+        emissiveIntensity: 0.9,
+      })
+    );
+    furnaceOpening.position.set(4.49, 1.5, -3);
+    furnaceOpening.rotation.y = -Math.PI / 2;
+    workshopGroup.add(furnaceOpening);
+
     const chimney = new THREE.Mesh(
-      new THREE.BoxGeometry(1.5, 4, 1.5),
+      new THREE.BoxGeometry(1.2, 4, 1.2),
       new THREE.MeshLambertMaterial({ color: 0x696969 })
     );
-    chimney.position.set(4, 7, -3);
+    chimney.position.set(5.5, 6, -3);
+    chimney.castShadow = true;
     workshopGroup.add(chimney);
 
-    const largeDoor = new THREE.Mesh(
-      new THREE.BoxGeometry(5, 4, 0.2),
-      new THREE.MeshLambertMaterial({ color: 0x4a3728 })
+    const anvil = new THREE.Mesh(
+      new THREE.BoxGeometry(1, 0.8, 0.8),
+      metalMat
     );
-    largeDoor.position.set(0, 2, 5.1);
-    workshopGroup.add(largeDoor);
+    anvil.position.set(3.5, 0.6, -3);
+    anvil.castShadow = true;
+    workshopGroup.add(anvil);
 
-    const shed = new THREE.Mesh(
-      new THREE.BoxGeometry(8, 3, 6),
-      new THREE.MeshLambertMaterial({ color: 0x8b4513 })
+    const workTable = new THREE.Mesh(
+      new THREE.BoxGeometry(3.5, 0.9, 1.6),
+      woodMat
     );
-    shed.position.set(-10, 1.5, 0);
-    workshopGroup.add(shed);
+    workTable.position.set(0, 0.55, 1.5);
+    workTable.castShadow = true;
+    workshopGroup.add(workTable);
 
-    const shedRoof = new THREE.Mesh(
-      new THREE.BoxGeometry(9, 1, 7),
-      new THREE.MeshLambertMaterial({ color: 0x3d2817 })
+    const crossbowBody = new THREE.Mesh(
+      new THREE.BoxGeometry(2, 0.3, 0.4),
+      woodMat
     );
-    shedRoof.position.set(-10, 3.5, 0);
-    workshopGroup.add(shedRoof);
+    crossbowBody.position.set(0, 1.1, 1.5);
+    workshopGroup.add(crossbowBody);
+
+    const bowArm = new THREE.Mesh(
+      new THREE.BoxGeometry(0.2, 0.15, 1.8),
+      new THREE.MeshLambertMaterial({ color: 0x8b6914 })
+    );
+    bowArm.position.set(0, 1.15, 1.5);
+    workshopGroup.add(bowArm);
+
+    const gearMat = metalMat;
+    [0].forEach(() => {
+      const gear = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.5, 0.5, 0.2, 12),
+        gearMat
+      );
+      gear.rotation.x = Math.PI / 2;
+      gear.position.set(-3, 1, -4);
+      workshopGroup.add(gear);
+    });
+
+    const toolRack = new THREE.Mesh(
+      new THREE.BoxGeometry(0.3, 3.5, 4),
+      new THREE.MeshLambertMaterial({ color: 0x5a3a1a })
+    );
+    toolRack.position.set(5.5, 1.75, 3);
+    toolRack.castShadow = true;
+    workshopGroup.add(toolRack);
+
+    [-1, 0, 1].forEach((tz) => {
+      const hammer = new THREE.Mesh(
+        new THREE.BoxGeometry(0.15, 0.4, 0.15),
+        metalMat
+      );
+      hammer.position.set(5.3, 1.5, 2 + tz * 1.2);
+      workshopGroup.add(hammer);
+    });
 
     for (let i = 0; i < 3; i++) {
       const woodPile = new THREE.Mesh(
-        new THREE.BoxGeometry(2, 1.5, 1.5),
+        new THREE.BoxGeometry(1.8, 1.2, 1.2),
         new THREE.MeshLambertMaterial({ color: 0x8b6914 })
       );
-      woodPile.position.set(-8 + i * 0.5, 0.75, -4);
+      woodPile.position.set(-3 + i * 0.4, 0.6, 4);
       woodPile.rotation.y = (Math.random() - 0.5) * 0.3;
       workshopGroup.add(woodPile);
     }
 
-    const workTable = new THREE.Mesh(
-      new THREE.BoxGeometry(3, 1, 1.5),
-      new THREE.MeshLambertMaterial({ color: 0x6b4423 })
+    const shed = new THREE.Mesh(
+      new THREE.BoxGeometry(7, 3, 5),
+      wallMat
     );
-    workTable.position.set(3, 0.5, 2);
-    workshopGroup.add(workTable);
+    shed.position.set(0, 1.5, -9);
+    shed.castShadow = true;
+    workshopGroup.add(shed);
+
+    const shedRoof = new THREE.Mesh(
+      new THREE.BoxGeometry(8, 0.8, 6),
+      new THREE.MeshLambertMaterial({ color: 0x3d2817 })
+    );
+    shedRoof.position.set(0, 3.4, -9);
+    workshopGroup.add(shedRoof);
+
+    this.addInteriorLight(workshopGroup, 4.5, 4.5, -3, 0xff6a00, 1.5, 12);
+    this.addInteriorLight(workshopGroup, 0, 4.5, 1, 0xffd28a, 1.0, 14);
 
     workshopGroup.position.set(x, 0, z);
     workshopGroup.name = 'building_workshop';
@@ -604,81 +831,170 @@ export class CityBuilder {
     const x = BUILDING_POSITIONS.library.x;
     const z = BUILDING_POSITIONS.library.z;
 
-    const base = new THREE.Mesh(
-      new THREE.BoxGeometry(12, 2, 10),
-      new THREE.MeshLambertMaterial({ color: 0x8b7355 })
-    );
-    base.position.y = 1;
-    base.castShadow = true;
-    base.receiveShadow = true;
-    libraryGroup.add(base);
+    const wallMat = new THREE.MeshLambertMaterial({ color: 0x8b4513 });
+    const floorMat = new THREE.MeshLambertMaterial({ color: 0x6b4423 });
+    const stoneMat = new THREE.MeshLambertMaterial({ color: 0x8b7355 });
+    const woodMat = new THREE.MeshLambertMaterial({ color: 0x5a3a1a });
 
-    const firstFloor = new THREE.Mesh(
-      new THREE.BoxGeometry(10, 4, 8),
-      new THREE.MeshLambertMaterial({ color: 0x8b4513 })
-    );
-    firstFloor.position.y = 5;
-    libraryGroup.add(firstFloor);
+    const room = this.createEnterableRoom(10, 8, 6, 0.5, 3, 4, wallMat, floorMat, 'east');
+    libraryGroup.add(room);
 
-    const secondFloor = new THREE.Mesh(
-      new THREE.BoxGeometry(8, 3.5, 7),
-      new THREE.MeshLambertMaterial({ color: 0x8b4513 })
+    const stoneBase = new THREE.Mesh(
+      new THREE.BoxGeometry(11, 0.4, 9),
+      stoneMat
     );
-    secondFloor.position.y = 8.75;
-    libraryGroup.add(secondFloor);
+    stoneBase.position.y = 0.2;
+    stoneBase.receiveShadow = true;
+    libraryGroup.add(stoneBase);
+
+    const attic = new THREE.Mesh(
+      new THREE.BoxGeometry(8, 2, 6),
+      wallMat
+    );
+    attic.position.y = 7;
+    attic.castShadow = true;
+    libraryGroup.add(attic);
+
+    const eave = new THREE.Mesh(
+      new THREE.BoxGeometry(11, 0.4, 9),
+      new THREE.MeshLambertMaterial({ color: 0x2a1810 })
+    );
+    eave.position.y = 6;
+    libraryGroup.add(eave);
 
     const roof = new THREE.Mesh(
-      new THREE.ConeGeometry(7, 2.5, 4),
+      new THREE.ConeGeometry(7.5, 3.5, 4),
       new THREE.MeshLambertMaterial({ color: 0x3d2817 })
     );
-    roof.position.y = 11.75;
+    roof.position.y = 9.75;
     roof.rotation.y = Math.PI / 4;
+    roof.castShadow = true;
     libraryGroup.add(roof);
 
-    const firstFloorWindows = [-2.5, 2.5];
-    firstFloorWindows.forEach((wx) => {
+    const finial = new THREE.Mesh(
+      new THREE.SphereGeometry(0.4, 8, 8),
+      new THREE.MeshStandardMaterial({ color: 0xb8860b, metalness: 0.6, roughness: 0.4 })
+    );
+    finial.position.y = 11.7;
+    libraryGroup.add(finial);
+
+    [-2.5, 2.5].forEach((wx) => {
       const win = new THREE.Mesh(
-        new THREE.BoxGeometry(1.5, 2, 0.1),
+        new THREE.BoxGeometry(1.4, 1.8, 0.1),
         new THREE.MeshBasicMaterial({ color: 0x2a1810 })
       );
-      win.position.set(wx, 5.5, 4.05);
+      win.position.set(wx, 3, 4.05);
       libraryGroup.add(win);
     });
+    const winW = new THREE.Mesh(
+      new THREE.BoxGeometry(0.1, 1.8, 1.4),
+      new THREE.MeshBasicMaterial({ color: 0x2a1810 })
+    );
+    winW.position.set(-5.05, 3, 0);
+    libraryGroup.add(winW);
 
-    const secondFloorWindows = [-1.5, 1.5];
-    secondFloorWindows.forEach((wx) => {
-      const win = new THREE.Mesh(
-        new THREE.BoxGeometry(1.2, 1.8, 0.1),
+    [-1.5, 1.5].forEach((wx) => {
+      const atticWin = new THREE.Mesh(
+        new THREE.BoxGeometry(1.2, 1.2, 0.1),
         new THREE.MeshBasicMaterial({ color: 0x2a1810 })
       );
-      win.position.set(wx, 9, 3.55);
-      libraryGroup.add(win);
+      atticWin.position.set(wx, 7.5, 3.05);
+      libraryGroup.add(atticWin);
     });
 
-    const door = new THREE.Mesh(
-      new THREE.BoxGeometry(2, 3, 0.2),
-      new THREE.MeshLambertMaterial({ color: 0x4a3728 })
-    );
-    door.position.set(0, 2.5, 4.1);
-    libraryGroup.add(door);
+    const createBookshelf = (px: number, pz: number, rotY: number) => {
+      const shelfGroup = new THREE.Group();
+      const shelf = new THREE.Mesh(
+        new THREE.BoxGeometry(0.6, 4.5, 4),
+        woodMat
+      );
+      shelf.position.y = 2.25;
+      shelf.castShadow = true;
+      shelfGroup.add(shelf);
 
-    const stairs = new THREE.Mesh(
-      new THREE.BoxGeometry(3, 0.5, 2),
-      new THREE.MeshLambertMaterial({ color: 0x8b7355 })
-    );
-    stairs.position.set(0, 1.25, 5);
-    libraryGroup.add(stairs);
+      const bookColors = [0x8b0000, 0x2f4f4f, 0x556b2f, 0x8b6914, 0x4b0082, 0x704214];
+      for (let row = 0; row < 3; row++) {
+        for (let i = 0; i < 6; i++) {
+          const book = new THREE.Mesh(
+            new THREE.BoxGeometry(0.12, 0.9 + Math.random() * 0.2, 0.3 + Math.random() * 0.1),
+            new THREE.MeshLambertMaterial({ color: bookColors[(row + i) % bookColors.length] })
+          );
+          book.position.set(0.32, 1 + row * 1.4, -1.7 + i * 0.6);
+          shelfGroup.add(book);
+        }
+      }
+      shelfGroup.position.set(px, 0, pz);
+      shelfGroup.rotation.y = rotY;
+      libraryGroup.add(shelfGroup);
+    };
 
-    const bookshelf1 = new THREE.Mesh(
-      new THREE.BoxGeometry(0.8, 3, 3),
+    createBookshelf(0, -3.7, 0);
+    createBookshelf(0, 3.7, Math.PI);
+
+    const readingTable = new THREE.Mesh(
+      new THREE.BoxGeometry(2.5, 0.8, 1.4),
       new THREE.MeshLambertMaterial({ color: 0x6b4423 })
     );
-    bookshelf1.position.set(-4, 3.5, -2);
-    libraryGroup.add(bookshelf1);
+    readingTable.position.set(-1, 0.45, 0);
+    readingTable.castShadow = true;
+    libraryGroup.add(readingTable);
 
-    const bookshelf2 = bookshelf1.clone();
-    bookshelf2.position.set(4, 3.5, -2);
-    libraryGroup.add(bookshelf2);
+    const bookMat = new THREE.MeshLambertMaterial({ color: 0x8b0000 });
+    const openBook = new THREE.Mesh(
+      new THREE.BoxGeometry(0.8, 0.05, 0.5),
+      bookMat
+    );
+    openBook.position.set(-1, 0.9, 0);
+    libraryGroup.add(openBook);
+
+    [-0.5, 0.5].forEach((oz) => {
+      const stool = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.3, 0.3, 0.4, 8),
+        woodMat
+      );
+      stool.position.set(-1, 0.2, oz);
+      libraryGroup.add(stool);
+    });
+
+    const stairs = new THREE.Group();
+    for (let i = 0; i < 4; i++) {
+      const step = new THREE.Mesh(
+        new THREE.BoxGeometry(1.2, 0.3, 0.5),
+        stoneMat
+      );
+      step.position.set(-4 + i * 0.4, 0.15 + i * 0.4, -1.5);
+      stairs.add(step);
+    }
+    libraryGroup.add(stairs);
+
+    const balcony = new THREE.Mesh(
+      new THREE.BoxGeometry(4, 0.2, 1.5),
+      woodMat
+    );
+    balcony.position.set(-3, 4, -1.5);
+    libraryGroup.add(balcony);
+
+    const entranceStep = new THREE.Mesh(
+      new THREE.BoxGeometry(3, 0.2, 1),
+      stoneMat
+    );
+    entranceStep.position.set(5.6, 0.1, 0);
+    libraryGroup.add(entranceStep);
+
+    const lanternMat = new THREE.MeshStandardMaterial({
+      color: 0xffd700,
+      emissive: 0xffd700,
+      emissiveIntensity: 0.5,
+    });
+    [-3, 3].forEach((lz) => {
+      const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 0.5, 8), lanternMat);
+      lantern.position.set(lz, 5, 0);
+      libraryGroup.add(lantern);
+    });
+
+    this.addInteriorLight(libraryGroup, 0, 4.5, -2);
+    this.addInteriorLight(libraryGroup, 0, 4.5, 2);
+    this.addInteriorLight(libraryGroup, -1, 3, 0, 0xffd28a, 0.8, 8);
 
     libraryGroup.position.set(x, 0, z);
     libraryGroup.name = 'building_library';
@@ -1121,6 +1437,81 @@ export class CityBuilder {
         animFunc(delta);
       }
     });
+  }
+
+  private createEnterableRoom(
+    width: number,
+    depth: number,
+    height: number,
+    wallThickness: number,
+    doorWidth: number,
+    doorHeight: number,
+    wallMaterial: THREE.Material,
+    floorMaterial: THREE.Material,
+    doorSide: 'south' | 'north' | 'east' | 'west' = 'south'
+  ): THREE.Group {
+    const group = new THREE.Group();
+
+    const floor = new THREE.Mesh(
+      new THREE.BoxGeometry(width, 0.2, depth),
+      floorMaterial
+    );
+    floor.position.y = 0.1;
+    floor.receiveShadow = true;
+    group.add(floor);
+
+    const makeSeg = (
+      w: number, h: number, d: number,
+      x: number, y: number, z: number
+    ) => {
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMaterial);
+      seg.position.set(x, y, z);
+      seg.castShadow = true;
+      seg.receiveShadow = true;
+      group.add(seg);
+    };
+
+    const makeXWallWithDoor = (zPos: number, length: number) => {
+      const sideLen = (length - doorWidth) / 2;
+      const topH = height - doorHeight;
+      makeSeg(sideLen, height, wallThickness, -doorWidth / 2 - sideLen / 2, height / 2, zPos);
+      makeSeg(sideLen, height, wallThickness, doorWidth / 2 + sideLen / 2, height / 2, zPos);
+      makeSeg(doorWidth, topH, wallThickness, 0, doorHeight + topH / 2, zPos);
+    };
+
+    const makeZWallWithDoor = (xPos: number, length: number) => {
+      const sideLen = (length - doorWidth) / 2;
+      const topH = height - doorHeight;
+      makeSeg(wallThickness, height, sideLen, xPos, height / 2, -doorWidth / 2 - sideLen / 2);
+      makeSeg(wallThickness, height, sideLen, xPos, height / 2, doorWidth / 2 + sideLen / 2);
+      makeSeg(wallThickness, topH, doorWidth, xPos, doorHeight + topH / 2, 0);
+    };
+
+    if (doorSide === 'south') makeXWallWithDoor(depth / 2, width);
+    else makeSeg(width, height, wallThickness, 0, height / 2, depth / 2);
+
+    if (doorSide === 'north') makeXWallWithDoor(-depth / 2, width);
+    else makeSeg(width, height, wallThickness, 0, height / 2, -depth / 2);
+
+    if (doorSide === 'east') makeZWallWithDoor(width / 2, depth);
+    else makeSeg(wallThickness, height, depth, width / 2, height / 2, 0);
+
+    if (doorSide === 'west') makeZWallWithDoor(-width / 2, depth);
+    else makeSeg(wallThickness, height, depth, -width / 2, height / 2, 0);
+
+    return group;
+  }
+
+  private addInteriorLight(
+    parent: THREE.Group,
+    x: number, y: number, z: number,
+    color: number = 0xffd28a,
+    intensity: number = 1.2,
+    distance: number = 18
+  ): void {
+    const light = new THREE.PointLight(color, intensity, distance);
+    light.position.set(x, y, z);
+    parent.add(light);
   }
 
   private createStreetDetails(): void {
