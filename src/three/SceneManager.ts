@@ -39,6 +39,39 @@ export class SceneManager {
       tourIndex: 0,
       loadingPhases: [],
       fps: 60,
+      photo: {
+        isActive: false,
+        isSelfieMode: false,
+        zoom: 1,
+        pitch: 0,
+        yaw: 0,
+        selectedFilter: 'none',
+        selectedFrame: 'none',
+        watermark: {
+          enabled: false,
+          text: '墨家机关城',
+          position: 'bottomRight',
+          fontSize: 32,
+          color: '#ffffff',
+          opacity: 0.8,
+        },
+        isCapturing: false,
+        lastPhoto: null,
+      },
+      checkpoint: {
+        checkpoints: [],
+        completedCheckpoints: [],
+        currentCheckpoint: null,
+        showPrompt: false,
+        achievementUnlocked: false,
+      },
+      tour: {
+        isActive: false,
+        currentRoute: null,
+        currentPointIndex: 0,
+        progress: 0,
+        isMoving: false,
+      },
     };
 
     this.scene = new THREE.Scene();
